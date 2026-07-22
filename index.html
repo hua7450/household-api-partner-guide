@@ -1,0 +1,303 @@
+<title>Reporting benefit receipt in the Household API</title>
+<style>
+  :root {
+    --ink: #17252A;
+    --teal: #20655A;
+    --tealdk: #123B34;
+    --mint: #5FCDB4;
+    --tint: #E7F1EE;
+    --line: #CFE0DB;
+    --muted: #5A6E6B;
+    --amber: #B45309;
+    --ambtint: #FBEEDC;
+    --ambline: #E8CFA8;
+    --paper: #FFFFFF;
+    --page: #ECEFEE;
+  }
+  /* Slides commit to one designed look in both viewer themes; only the page
+     gutter around them shifts. */
+  @media (prefers-color-scheme: dark) { :root { --page: #0C1211; } }
+  :root[data-theme="dark"] { --page: #0C1211; }
+  :root[data-theme="light"] { --page: #ECEFEE; }
+
+  body {
+    background: var(--page);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    color: var(--ink);
+    padding: 2rem 1rem 4rem;
+  }
+  .slide {
+    background: var(--paper);
+    max-width: 1150px;
+    margin: 0 auto 2rem;
+    border-radius: 14px;
+    box-shadow: 0 2px 14px rgba(10, 30, 26, 0.14);
+    padding: clamp(1.2rem, 3vw, 2.6rem) clamp(1.2rem, 3.5vw, 3rem);
+    overflow-x: auto;
+  }
+  .kicker {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--teal); margin: 0 0 0.35rem;
+  }
+  h1 { font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 750; margin: 0 0 1.6rem; letter-spacing: -0.01em; text-wrap: balance; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  .chip {
+    background: var(--tint); border: 1px solid var(--line); border-radius: 10px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-weight: 700; font-size: 0.86rem; padding: 0.7rem 0.9rem;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  .card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1.25rem; padding: 0.55rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rarrow { flex: none; background: var(--teal); }
+  .rarrow {
+    width: 40px; height: 26px; align-self: center;
+    clip-path: polygon(0 30%, 55% 30%, 55% 0, 100% 50%, 55% 100%, 55% 70%, 0 70%);
+  }
+  .rarrow.amber { background: var(--amber); }
+
+
+  .banner {
+    background: var(--tealdk); color: #fff; border-radius: 10px; text-align: center;
+    font-weight: 700; padding: 0.85rem 1rem; margin-top: 1.8rem; font-size: 0.98rem;
+  }
+  .banner code { color: var(--mint); font-size: 0.9em; }
+  .banner.big {
+    border: 2px solid var(--mint); font-size: 1.12rem; padding: 1.05rem 1.2rem;
+  }
+  .banner .always {
+    background: var(--mint); color: var(--tealdk); border-radius: 6px;
+    padding: 0.1em 0.5em; font-weight: 800; letter-spacing: 0.06em; margin-right: 0.4em;
+  }
+  /* slide 2 */
+  .rowgrid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.5fr) 40px minmax(90px, 0.7fr) minmax(115px, 0.9fr) minmax(125px, 0.95fr);
+    gap: 0.7rem 0.8rem; align-items: stretch;
+  }
+  .rowgrid .colhead {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-weight: 700; color: var(--teal); font-size: 0.82rem; text-align: center;
+    align-self: end; padding-bottom: 0.15rem;
+  }
+  .rowgrid .rownote { grid-column: 1; font-size: 0.74rem; color: var(--muted); text-align: center; margin: -0.3rem 0 0.2rem; }
+  .card.pin { background: var(--tint); color: var(--teal); }
+
+
+  .subhead { font-weight: 700; font-size: 0.95rem; margin: 1.7rem 0 0.7rem; }
+  .callout {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.3fr) 40px minmax(120px, 0.9fr) minmax(120px, 0.9fr) minmax(190px, 1.4fr);
+    gap: 0.8rem; align-items: stretch;
+  }
+  .mini {
+    border: 1px solid var(--line); border-radius: 10px; padding: 0.45rem 0.8rem;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem;
+  }
+  .mini span { font-family: ui-monospace, Menlo, monospace; font-size: 0.72rem; color: var(--muted); text-align: center; }
+  .mini strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .mini.ok { background: var(--tint); }
+  .mini.ok strong { color: var(--teal); }
+  .callout-note { font-size: 0.78rem; color: var(--muted); margin-top: 0.5rem; }
+  /* slide 3 */
+  table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+  th, td { border: 1px solid var(--line); padding: 0.5rem 0.65rem; text-align: left; vertical-align: middle; }
+  th { background: var(--teal); color: #fff; font-size: 0.8rem; }
+  td.concept { font-weight: 700; width: 24%; }
+  td .ok { color: var(--teal); font-weight: 800; margin-right: 0.3rem; }
+  td code { font-weight: 700; font-size: 0.82rem; }
+  td.dim { color: var(--muted); font-style: italic; font-size: 0.8rem; }
+  .legacy {
+    background: var(--tint); border-radius: 10px; text-align: center; padding: 0.7rem 1rem;
+    margin-top: 1.2rem; font-size: 0.85rem; color: var(--muted);
+  }
+  .legacy code { font-size: 0.8rem; }
+  .legacy strong { color: var(--ink); }
+
+  /* slide 4 */
+  .trap { display: grid; grid-template-columns: minmax(240px, 1fr) 40px minmax(260px, 1.2fr); gap: 0.8rem; margin-bottom: 0.9rem; }
+  .trap .chip.bad { background: var(--ambtint); border-color: var(--ambline); color: var(--amber); }
+  .trap .fix {
+    border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center;
+    font-weight: 700; font-size: 0.9rem; padding: 0.6rem 1rem;
+  }
+  .foot { text-align: center; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 0.74rem; margin-top: 1.4rem; }
+
+  /* slide 1 — left-to-right variant */
+  .flowlr {
+    display: grid;
+    grid-template-columns: minmax(150px, 0.85fr) 40px minmax(140px, 0.7fr) minmax(230px, 1.35fr) minmax(190px, 1.15fr);
+    gap: 1rem 0.9rem; align-items: center; margin-top: 0.5rem;
+  }
+  .flowlr .q2 {
+    grid-row: 1 / span 3;
+    background: var(--teal); color: #fff; border-radius: 10px; font-weight: 700;
+    font-size: 1.02rem; padding: 1rem 1.1rem; text-align: center; align-self: center;
+  }
+  .flowlr .lbl { font-weight: 700; font-size: 0.94rem; }
+  .flowlr .note2 { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+
+  @media (max-width: 760px) {
+    .rowgrid { grid-template-columns: 1fr 40px repeat(3, 1fr); font-size: 0.8rem; }
+    .trap { grid-template-columns: 1fr; }
+    .trap .rarrow { transform: rotate(90deg); margin: 0 auto; }
+    .flowlr { grid-template-columns: 1fr; }
+    .flowlr .q2 { grid-row: auto; }
+    .flowlr .rarrow { transform: rotate(90deg); margin: 0 auto; }
+  }
+</style>
+
+<!-- SLIDE 1 — concept × program -->
+<section class="slide">
+  <p class="kicker">PolicyEngine Household API · SSI · TANF · SNAP · WIC · policyengine-us ≥ 1.779.3</p>
+  <h1>SSI, TANF, SNAP, WIC: now consistent</h1>
+
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>concept</th><th>SSI</th><th>TANF</th><th>SNAP</th><th>WIC</th></tr>
+    <tr>
+      <td class="concept">Amount input (feed real $)<br>&amp; benefit output</td>
+      <td><code>ssi</code></td>
+      <td><code>tanf</code></td>
+      <td><code>snap</code></td>
+      <td><code>wic</code></td>
+    </tr>
+    <tr>
+      <td class="concept">Receipt boolean</td>
+      <td><code>receives_ssi</code></td>
+      <td><code>receives_tanf</code></td>
+      <td><code>receives_snap</code></td>
+      <td><code>receives_wic</code></td>
+    </tr>
+    <tr>
+      <td class="concept">Take-up toggle</td>
+      <td><code>takes_up_ssi_<wbr>if_eligible</code></td>
+      <td><code>takes_up_tanf_<wbr>if_eligible</code></td>
+      <td><code>takes_up_snap_<wbr>if_eligible</code></td>
+      <td><code>takes_up_wic_<wbr>if_eligible</code></td>
+    </tr>
+    <tr>
+      <td class="concept">Entitlement output</td>
+      <td><code>ssi_if_takes_up</code></td>
+      <td><code>tanf_if_takes_up</code></td>
+      <td><code>snap_if_takes_up</code></td>
+      <td><code>wic_if_takes_up</code></td>
+    </tr>
+    <tr>
+      <td class="concept">Entity</td>
+      <td class="dim">person</td>
+      <td class="dim">spm_unit</td>
+      <td class="dim">spm_unit</td>
+      <td class="dim">person</td>
+    </tr>
+    <tr>
+      <td class="concept">“Use reported” toggle</td>
+      <td class="dim" colspan="4" style="text-align:center">not needed — sending an amount is the override</td>
+    </tr>
+  </table>
+  </div>
+
+  <p class="foot" style="margin-top:1.1rem">defaults: <code>receives_X = false</code> · <code>takes_up_X_if_eligible = true</code></p>
+</section>
+
+<!-- SLIDE 2 — the decision -->
+<section class="slide">
+  <p class="kicker">How to use it — SSI as the example</p>
+  <h1>Reporting benefit receipt: one question, three requests</h1>
+
+  <div class="flowlr">
+    <div class="q2">does the person<br>receive X?</div>
+
+    <div class="rarrow"></div>
+    <div class="lbl">NO —<br>not receiving</div>
+    <div class="chip">"takes_up_ssi_if_eligible": {"2025": false}</div>
+    <div class="note2">benefit off; stops counting as income downstream</div>
+
+    <div class="rarrow"></div>
+    <div class="lbl">YES —<br>amount known</div>
+    <div class="chip">"ssi": {"2025": 3600}</div>
+    <div class="note2">send the yearly amount, keyed by year — it replaces the model's amount everywhere downstream</div>
+
+    <div class="rarrow"></div>
+    <div class="lbl">YES —<br>amount unknown</div>
+    <div class="chip">"receives_ssi": {"2025": true}</div>
+    <div class="note2">counts as a recipient even where the model computes $0</div>
+</div>
+
+  <div class="banner big"><span class="always">ALWAYS</span> request <code>"ssi_if_takes_up": {"2025": null}</code> as your output — the modeled entitlement, whichever case you send</div>
+</section>
+
+<!-- SLIDE 3 — the numbers -->
+<section class="slide">
+  <p class="kicker">Same person, three cases</p>
+  <h1>67-year-old in IL, $6,000 wages — modeled SSI entitlement $9,114</h1>
+
+  <div class="rowgrid">
+    <div class="colhead" style="grid-column:1">input</div>
+    <div></div>
+    <div class="colhead">ssi</div>
+    <div class="colhead">ssi_if_takes_up</div>
+    <div class="colhead">snap_if_takes_up</div>
+
+    <div class="chip">"takes_up_ssi_if_eligible": {"2025": false}</div>
+    <div class="rarrow"></div>
+    <div class="card">$0</div>
+    <div class="card pin">$9,114</div>
+    <div class="card pin">$2,821</div>
+    <div class="rownote">forgone SSI stops counting as income</div>
+    <div></div><div></div><div></div><div></div>
+
+    <div class="chip">"ssi": {"2025": 3600}</div>
+    <div class="rarrow"></div>
+    <div class="card">$3,600</div>
+    <div class="card pin">$9,114</div>
+    <div class="card pin">$1,741</div>
+    <div class="rownote">your amount, counted downstream</div>
+    <div></div><div></div><div></div><div></div>
+
+    <div class="chip">"receives_ssi": {"2025": true}</div>
+    <div class="rarrow"></div>
+    <div class="card">$9,114</div>
+    <div class="card pin">$9,114</div>
+    <div class="card pin">$282</div>
+    <div class="rownote">modeled amount + guaranteed receipt</div>
+
+  </div>
+
+  <p class="subhead">…and when the model disagrees: reported receipt still counts</p>
+  <div class="callout">
+    <div class="chip">$60,000 wages +<br>"receives_ssi": {"2025": true}</div>
+    <div class="rarrow"></div>
+    <div class="mini"><span>ssi_if_takes_up</span><strong>$0</strong></div>
+    <div class="mini"><span>meets_snap_categorical_eligibility</span><strong>true ✓</strong></div>
+    <div class="mini ok"><span>snap_if_takes_up</span><strong>$282</strong></div>
+  </div>
+  <p class="callout-note">income phases the entitlement out entirely — but reported receipt keeps the person categorically eligible, worth the $23.48/month SNAP minimum benefit (without the report: ineligible, $0)</p>
+
+  <div class="banner">the entitlement column never moves — <code>X_if_takes_up</code> is always the modeled value, immune to overrides and flags</div>
+</section>
+
+<!-- SLIDE 4 — pitfalls -->
+<section class="slide">
+  <p class="kicker">Edge cases</p>
+  <h1>Behavior to expect</h1>
+
+  <div class="trap">
+    <div class="chip bad">ssi_reported · use_reported_ssi · applicable_ssi</div>
+    <div class="rarrow amber"></div>
+    <div class="fix">accepted with no error and zero effect — every output identical to not sending them; migrate to the three cases</div>
+  </div>
+  <div class="trap">
+    <div class="chip bad">"ssi": 3600&nbsp;+&nbsp;"receives_ssi": false</div>
+    <div class="rarrow amber"></div>
+    <div class="fix">the amount wins — identical results to sending the amount alone; a false receipt boolean is silently ignored (it can only add receipt, never remove it)</div>
+  </div>
+
+  <p class="foot">every number verified against policyengine-us 1.779.3</p>
+</section>
